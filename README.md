@@ -219,8 +219,12 @@ Then read the change, run the test and commit. “The AI added it” does not me
 
 
 
+
+
+
+
+
 ## EXAMPLE
------------------------------------------------------------------
 # End-to-End Flow of a Food Ordering App (like Swiggy or Zomato)
  
 > This is how such an app is typically built, not the confirmed internal design of Swiggy or Zomato.
