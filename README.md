@@ -313,4 +313,207 @@ Use Django or Node, PostgreSQL, object storage with a CDN, and one job queue. Bu
 - https://www.infoq.com/news/2018/11/instagram-across-continents/
 - https://speakerdeck.com/carljm/instagram-under-the-hood
 - https://b.hatena.ne.jp/site/www.instagram-engineering.com (excerpts of Instagram Engineering posts)
+
+
+
+
+
+
+
+# (Prompting) Step-by-Step Development Playbook: Building a Production App with Claude
+
+*Prompts to paste one at a time: build a feature, then harden it by stating what goes wrong if you don’t.*
+
+## How to use this
+
+The example app is a **cyber fraud first-response helper**. Victims create a case, upload evidence and get a draft complaint; reviewers help them; admins manage the system. Swap in your own app if you choose another.
+
+For every step: paste **Build**, review and run it, paste **Harden**, then do the **Check**. Commit only when the check passes.
+
+## Start the project
+
+> We are building a production app, not a demo: a cyber fraud first-response helper. Stack: React + Vite + TypeScript, Node + Express, PostgreSQL with Prisma. Work one step at a time. Before coding, explain your plan and wait for my approval. Write tests for each step and don’t change unrelated files.
+
+## Phase 1: Foundation
+
+### 1. Project setup
+
+**Build:** “Set up frontend and backend folders, TypeScript, ESLint, Prettier and Docker Compose for PostgreSQL.”
+
+**Harden:** “Move configuration to environment variables, validate them at startup and ignore `.env` in Git. If we don’t, secrets can leak or the app can start half-configured.”
+
+**Check:** Removing a required variable stops startup with a clear message.
+
+### 2. Database
+
+**Build:** “Design tables for users, cases, evidence and case notes, with migrations. Show me the relationships first.”
+
+**Harden:** “Add foreign keys, unique constraints and indexes for our queries. If we don’t, we get orphaned or duplicate records and slow pages.”
+
+**Check:** A second account with the same email is rejected.
+
+### 3. Signup and login
+
+**Build:** “Add signup, login, logout, email verification and password reset using Better Auth.”
+
+**Harden:** “Confirm passwords are hashed with Argon2id, cookies are HttpOnly, Secure and SameSite, and reset links expire and work once. If not, a leaked database or stolen link lets attackers take over accounts.”
+
+**Check:** Inspect the database and cookies; reuse an old reset link.
+
+### 4. Role-based access (RBAC)
+
+**Build:** “Add three roles: user, reviewer and admin. Protect routes with backend middleware.”
+
+**Harden:** “Also check ownership and assignment on every case. If we don’t, a user could change the ID in the URL and read someone else’s fraud details.”
+
+**Check:** A test where user B requests user A’s case and is refused.
+
+## Phase 2: Core features
+
+### 5. Case API
+
+**Build:** “Create APIs and screens to create, view, update and list cases.”
+
+**Harden:** “Validate all input on the server with Zod and paginate lists. If we don’t, bad data gets saved and large lists slow the app.”
+
+**Check:** Send invalid data directly to the API.
+
+### 6. Evidence upload
+
+**Build:** “Let users upload screenshots and PDFs to private object storage.”
+
+**Harden:** “Limit size and type, check file contents, scan for malware and use short-lived download links. If we don’t, attackers can upload harmful files or others can see private evidence.”
+
+**Check:** Upload a renamed program file; open an expired link.
+
+### 7. AI complaint draft
+
+**Build:** “Use an LLM to draft a complaint from the case details, which the user can edit.”
+
+**Harden:** “Treat user text and files as data, not instructions, send only the necessary personal data, validate the output and never ask for OTPs or PINs. If we don’t, the AI can be manipulated, invent facts or expose data.”
+
+**Check:** Run a fixed set of sample cases, including a malicious one.
+
+## Phase 3: Security
+
+### 8. Rate limiting
+
+**Build:** “Add rate limiting to login, password reset, uploads and AI drafting.”
+
+**Harden:** “Limit by account and IP and keep counts in Redis. If we don’t, attackers can guess passwords or run up our AI bill, and limits reset on restart.”
+
+**Check:** The request over the limit gets status 429.
+
+### 9. Injection, XSS and CSRF
+
+**Build:** “Review every query, form and rendered field for SQL injection, XSS and CSRF.”
+
+**Harden:** “Add Helmet, a strict CORS list and CSRF protection. If we don’t, attackers can read data or act as a logged-in user.”
+
+**Check:** Submit script and SQL strings as input.
+
+### 10. Admin two-factor login
+
+**Build:** “Add authenticator-app two-factor login.”
+
+**Harden:** “Require it for admins and reviewers, with one-time recovery codes. If we don’t, one stolen password exposes many cases.”
+
+**Check:** An admin without it cannot open the dashboard.
+
+### 11. Secrets and dependencies
+
+**Build:** “Make sure all API keys stay on the server.”
+
+**Harden:** “Add secret scanning and Dependabot. If we don’t, a committed key or old package can be exploited.”
+
+**Check:** Search the frontend build for keys.
+
+## Phase 4: User experience
+
+### 12. Forms and feedback
+
+**Build:** “Add clear field errors, loading skeletons, empty states and success messages.”
+
+**Harden:** “Keep a draft of typed text on failure and block double submits. If we don’t, stressed users lose work or create duplicate cases.”
+
+**Check:** Turn off the network while submitting.
+
+### 13. Mobile and accessibility
+
+**Build:** “Make every screen responsive.”
+
+**Harden:** “Support keyboards and screen readers, with good contrast. If we don’t, some people cannot use it at all.”
+
+**Check:** A real phone and an axe scan.
+
+## Phase 5: Reliability
+
+### 14. Testing
+
+**Build:** “Add Vitest unit and integration tests and a Playwright test from signup to draft.”
+
+**Harden:** “Cover permissions and failure cases. If we don’t, a later change can silently break security.”
+
+**Check:** Break a permission on purpose; a test should fail.
+
+### 15. Timeouts and retries
+
+**Build:** “Add timeouts to AI, email and storage calls.”
+
+**Harden:** “Retry only safe operations, with backoff, and add a circuit breaker. If we don’t, one slow service can freeze the app.”
+
+**Check:** Simulate a service that never replies.
+
+### 16. Background jobs and idempotency
+
+**Build:** “Move email and file scanning to a BullMQ queue.”
+
+**Harden:** “Use idempotency keys and keep failed jobs for review. If we don’t, retries send duplicates and failures vanish.”
+
+**Check:** Run the same job twice.
+
+## Phase 6: Release
+
+### 17. CI/CD and staging
+
+**Build:** “Add GitHub Actions for lint, tests and build, with a staging deployment.”
+
+**Harden:** “Block merging on failure, add health checks and a rollback. If we don’t, broken code reaches users and stays there.”
+
+**Check:** Push a failing test; practise one rollback.
+
+### 18. Monitoring
+
+**Build:** “Add Sentry, structured logs with Pino and uptime alerts.”
+
+**Harden:** “Remove personal data from logs and track p95 latency. If we don’t, we leak data or miss slowness.”
+
+**Check:** Trigger an error and find it.
+
+### 19. Backups and privacy
+
+**Build:** “Set up automatic database and file backups.”
+
+**Harden:** “Write a restore procedure, retention rules, account deletion and a privacy notice. If we don’t, data can be lost for good or kept longer than it should be.”
+
+**Check:** Restore into an empty database. Review obligations under India’s DPDP Act.
+
+## Phase 7: Speed and scale
+
+### 20. Performance
+
+**Build:** “Measure with Lighthouse and a k6 load test, and show the slowest parts.”
+
+**Harden:** “Fix only measured problems: indexes, N+1 queries, caching, code splitting, image compression. If we guess, we add complexity without speed.”
+
+**Check:** Compare numbers before and after.
+
+## Review prompt after each step
+
+> Review what you just built as a strict senior engineer. List security, failure and edge-case risks by severity, show which tests prove it works, and say what you did not verify.
+
+## For interviews
+
+For each step, note the risk, your decision, the trade-off and how you tested it. Be ready to explain the code yourself.
+
  
