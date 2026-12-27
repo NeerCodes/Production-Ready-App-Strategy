@@ -320,6 +320,16 @@ Use Django or Node, PostgreSQL, object storage with a CDN, and one job queue. Bu
 
 
 
+
+
+
+
+
+
+
+
+
+
 # (Prompting) Step-by-Step Development Playbook: Building a Production App with Claude
 
 *Prompts to paste one at a time: build a feature, then harden it by stating what goes wrong if you don’t.*
